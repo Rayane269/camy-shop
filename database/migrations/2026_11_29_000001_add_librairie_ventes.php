@@ -17,6 +17,7 @@ return new class extends Migration
         // N° de bon de commande / d'engagement de l'administration ou de l'école, imprimé sur la facture
         Schema::table('ventes', function (Blueprint $table) {
             $table->string('reference_client')->nullable()->after('notes');
+            $table->decimal('remise_pourcentage', 5, 2)->nullable()->after('remise'); // remise choisie à la caisse (5, 10… %)
         });
         Schema::table('devis', function (Blueprint $table) {
             $table->string('reference_client')->nullable()->after('objet');
@@ -26,7 +27,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('devis', fn (Blueprint $table) => $table->dropColumn('reference_client'));
-        Schema::table('ventes', fn (Blueprint $table) => $table->dropColumn('reference_client'));
+        Schema::table('ventes', fn (Blueprint $table) => $table->dropColumn(['reference_client', 'remise_pourcentage']));
         Schema::table('vente_lignes', function (Blueprint $table) {
             $table->dropConstrainedForeignId('conditionnement_id');
             $table->dropColumn('facteur');

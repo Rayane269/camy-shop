@@ -42,8 +42,11 @@ return [
     // Adresse qui reçoit le rapport de chaque clôture de caisse (vide = pas d'email)
     'email_rapport' => env('BOUTIQUE_EMAIL_RAPPORT'),
 
+    // Remises proposées à la caisse (pourcentages à choisir, sur le total de la vente)
+    'remises' => array_values(array_filter(array_map('floatval', explode(',', env('BOUTIQUE_REMISES', '5,10,15,20,25,30'))))),
+
     // Remise globale maximale autorisée pour un caissier (en %). Admin et gérant : sans limite.
-    'remise_max_caissier' => (float) env('BOUTIQUE_REMISE_MAX_CAISSIER', 10),
+    'remise_max_caissier' => (float) env('BOUTIQUE_REMISE_MAX_CAISSIER', 30),
 
     // Retours à la caisse : délai maximal après la vente (heures). Admin et gérant : sans limite.
     'delai_retour_heures' => (int) env('BOUTIQUE_DELAI_RETOUR_HEURES', 48),

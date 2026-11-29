@@ -5,7 +5,7 @@
         $totaux = [];
         if ((float) $vente->remise > 0) {
             $totaux[] = ['label' => 'Sous-total', 'montant' => $vente->sous_total];
-            $totaux[] = ['label' => 'Remise', 'montant' => -$vente->remise];
+            $totaux[] = ['label' => 'Remise'.($vente->remise_pourcentage ? ' '.rtrim(rtrim(number_format((float) $vente->remise_pourcentage, 2, ',', ''), '0'), ',').' %' : ''), 'montant' => -$vente->remise];
         }
         $totaux[] = ['label' => 'TOTAL', 'montant' => $vente->total, 'grand' => true];
         if ((float) $vente->total_retourne > 0) {

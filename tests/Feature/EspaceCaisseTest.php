@@ -109,6 +109,25 @@ class EspaceCaisseTest extends TestCase
         $this->assertEquals(288, $cahier->stockDans(Depot::principal()));
     }
 
+    public function test_remise_choisie_parmi_les_pourcentages(): void
+    {
+        $this->ouvrirCaisse();
+
+        Livewire::actingAs($this->caissier)->test(NouvelleVente::class)
+            ->call('scanner', 'MAN-MATH-CM2')               // 7 500 KMF
+            ->call('choisirRemise', 15)
+            ->assertSet('remise', 15.0)
+            ->assertSee('15 %')
+            ->call('montantExact')
+            ->assertSet('paiements.0.montant', 6375.0)
+            ->call('valider');
+
+        $vente = Vente::first();
+        $this->assertEquals(1125, (float) $vente->remise);
+        $this->assertEquals(15, (float) $vente->remise_pourcentage);
+        $this->actingAs($this->caissier)->get(route('caisse.ticket', $vente))->assertSee('Remise 15 %');
+    }
+
     public function test_code_inconnu_fait_un_bip_d_erreur(): void
     {
         $this->ouvrirCaisse();

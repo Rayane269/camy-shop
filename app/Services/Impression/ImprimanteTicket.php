@@ -65,7 +65,7 @@ class ImprimanteTicket
 
             if ((float) $vente->remise > 0) {
                 $p->text($this->ligne('Sous-total', $this->kmf($vente->sous_total)));
-                $p->text($this->ligne('Remise', '-'.$this->kmf($vente->remise)));
+                $p->text($this->ligne('Remise'.($vente->remise_pourcentage ? ' '.$this->qte($vente->remise_pourcentage).' %' : ''), '-'.$this->kmf($vente->remise)));
             }
             $p->selectPrintMode(Printer::MODE_DOUBLE_HEIGHT | Printer::MODE_EMPHASIZED);
             $p->text($this->ligne('NET A PAYER', $this->kmf($vente->total).' KMF'));

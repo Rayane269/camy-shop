@@ -274,10 +274,24 @@
                         <span class="font-medium text-slate-500">Sous-total</span>
                         <x-caisse.kmf :montant="$this->sousTotal" class="font-bold" />
                     </div>
-                    <div class="flex items-center justify-between gap-4">
-                        <span class="font-medium text-slate-500">Remise</span>
-                        <input type="number" min="0" step="500" wire:model.live.debounce.500ms="remise"
-                               class="w-32 rounded-lg border border-slate-200 px-3 py-1.5 text-right font-bold tabular-nums">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="font-medium text-slate-500">Remise @if ((float) $remise > 0) <span class="font-black text-or-600">{{ rtrim(rtrim(number_format((float) $remise, 2, ',', ''), '0'), ',') }} %</span> @endif</span>
+                            @if ((float) $remise > 0)
+                                <span class="font-bold text-or-600">−<x-caisse.kmf :montant="$this->montantRemise()" /></span>
+                            @endif
+                        </div>
+                        <div class="grid grid-cols-7 gap-1">
+                            <button type="button" wire:click="choisirRemise(0)"
+                                    @class(['rounded-lg py-1.5 text-[11px] font-black transition', 'bg-camy-700 text-white' => (float) $remise == 0, 'bg-slate-100 text-slate-500 hover:bg-slate-200' => (float) $remise != 0])>0</button>
+                            @foreach ($this->remisesProposees() as $r)
+                                <button type="button" wire:click="choisirRemise({{ $r['pct'] }})" @disabled(! $r['permis'])
+                                        title="{{ $r['permis'] ? 'Remise de '.$r['pct'].' %' : 'Au-delà de votre plafond : demandez au gérant' }}"
+                                        @class(['rounded-lg py-1.5 text-[11px] font-black transition disabled:cursor-not-allowed disabled:opacity-30',
+                                            'bg-or-500 text-white' => (float) $remise == $r['pct'],
+                                            'bg-or-50 text-or-700 hover:bg-or-100' => (float) $remise != $r['pct']])>{{ rtrim(rtrim(number_format($r['pct'], 2, ',', ''), '0'), ',') }}%</button>
+                            @endforeach
+                        </div>
                     </div>
                     <div class="border-t border-dashed border-slate-200 pt-4">
                         <p class="etiquette text-right">Montant total</p>

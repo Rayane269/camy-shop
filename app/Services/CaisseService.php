@@ -94,10 +94,11 @@ class CaisseService
         float $remise = 0,
         ?string $notes = null,
         ?CommandeClient $commande = null, // livraison d'une commande / d'un colis réservé
+        ?float $remisePourcentage = null, // remise choisie à la caisse (5, 10, 15… %) : remplace $remise
     ): Vente {
         $this->verifierSessionOuverte($session);
 
-        return $this->enregistrerVente($session, $session->depot, $vendeur, $client, $lignes, $paiements, $remise, $notes, commande: $commande);
+        return $this->enregistrerVente($session, $session->depot, $vendeur, $client, $lignes, $paiements, $remise, $notes, commande: $commande, remisePourcentage: $remisePourcentage);
     }
 
     /**
@@ -150,12 +151,13 @@ class CaisseService
         bool $sortirStock = true,
         ?string $referenceClient = null,
         ?CommandeClient $commande = null,
+        ?float $remisePourcentage = null,
     ): Vente {
         if (empty($lignes)) {
             throw new CaisseException('Le panier est vide.');
         }
 
-        return DB::transaction(function () use ($session, $depot, $vendeur, $client, $lignes, $paiements, $remise, $notes, $bureau, $echeance, $sortirStock, $referenceClient, $commande) {
+        return DB::transaction(function () use ($session, $depot, $vendeur, $client, $lignes, $paiements, $remise, $notes, $bureau, $echeance, $sortirStock, $referenceClient, $commande, $remisePourcentage) {
             if ($commande) {
                 $commande = CommandeClient::whereKey($commande->id)->lockForUpdate()->firstOrFail();
                 if (! $commande->statut->ouverte()) {
@@ -233,6 +235,17 @@ class CaisseService
 
             // 2. Totaux et remise
             $sousTotal = array_sum(array_column($lignesPreparees, 'total'));
+            if ($remisePourcentage !== null && $remisePourcentage > 0) {
+                if (! in_array((float) $remisePourcentage, config('boutique.remises', []), false) && ! $vendeur->estAdmin()) {
+                    throw new CaisseException('Remise non prévue : choisissez '.implode(', ', array_map(fn ($p) => $p.' %', config('boutique.remises', []))).'.');
+                }
+                if ($remisePourcentage > 100) {
+                    throw new CaisseException('Remise invalide.');
+                }
+                $remise = round($sousTotal * $remisePourcentage / 100);
+            } else {
+                $remisePourcentage = null;
+            }
             $remise = round(max(0, $remise));
 
             if ($remise > $sousTotal) {
@@ -289,6 +302,7 @@ class CaisseService
                 'depot_id' => $depot->id,
                 'sous_total' => $sousTotal,
                 'remise' => $remise,
+                'remise_pourcentage' => $remise > 0 ? $remisePourcentage : null,
                 'total' => $total,
                 'montant_paye' => $verse,
                 'monnaie_rendue' => $rendu,

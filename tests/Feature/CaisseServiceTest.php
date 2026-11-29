@@ -186,11 +186,42 @@ class CaisseServiceTest extends TestCase
 
     public function test_remise_limitee_pour_un_caissier(): void
     {
+        config(['boutique.remise_max_caissier' => 10]);
         $vente = $this->vendre([['produit_id' => $this->panneau->id, 'quantite' => 1]], [['mode' => 'especes', 'montant' => 67500]], remise: 7500);
         $this->assertEquals(67500, (float) $vente->total);
 
         $this->expectException(CaisseException::class);
         $this->vendre([['produit_id' => $this->panneau->id, 'quantite' => 1]], [['mode' => 'especes', 'montant' => 60000]], remise: 15000);
+    }
+
+    public function test_remise_en_pourcentage_choisie_a_la_caisse(): void
+    {
+        // 2 × 75 000 = 150 000, remise 10 % → 135 000
+        $vente = $this->caisse->vendre($this->session, $this->caissier, Client::comptoir(),
+            [['produit_id' => $this->panneau->id, 'quantite' => 2]], [['mode' => 'especes', 'montant' => 135000]], remisePourcentage: 10);
+        $this->assertEquals(15000, (float) $vente->remise);
+        $this->assertEquals(10, (float) $vente->remise_pourcentage);
+        $this->assertEquals(135000, (float) $vente->total);
+
+        // 30 % : autorisé par défaut au caissier
+        $vente = $this->caisse->vendre($this->session, $this->caissier, Client::comptoir(),
+            [['produit_id' => $this->panneau->id, 'quantite' => 1]], [['mode' => 'especes', 'montant' => 52500]], remisePourcentage: 30);
+        $this->assertEquals(52500, (float) $vente->total);
+
+        // Un pourcentage hors de la liste est refusé au caissier
+        try {
+            $this->caisse->vendre($this->session, $this->caissier, Client::comptoir(),
+                [['produit_id' => $this->panneau->id, 'quantite' => 1]], [['mode' => 'especes', 'montant' => 69000]], remisePourcentage: 8);
+            $this->fail('Remise de 8 % aurait dû être refusée');
+        } catch (CaisseException $e) {
+            $this->assertStringContainsString('Remise non prévue', $e->getMessage());
+        }
+
+        // Plafond du caissier abaissé à 10 % : 20 % refusé
+        config(['boutique.remise_max_caissier' => 10]);
+        $this->expectException(CaisseException::class);
+        $this->caisse->vendre($this->session, $this->caissier, Client::comptoir(),
+            [['produit_id' => $this->panneau->id, 'quantite' => 1]], [['mode' => 'especes', 'montant' => 60000]], remisePourcentage: 20);
     }
 
     public function test_credit_refuse_au_client_comptoir(): void

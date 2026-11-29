@@ -17,7 +17,7 @@ class Vente extends Model
 
     protected $fillable = [
         'numero', 'session_caisse_id', 'client_id', 'user_id', 'depot_id',
-        'sous_total', 'remise', 'total', 'total_retourne', 'montant_paye', 'montant_rembourse', 'monnaie_rendue', 'notes', 'date_echeance', 'reference_client',
+        'sous_total', 'remise', 'remise_pourcentage', 'total', 'total_retourne', 'montant_paye', 'montant_rembourse', 'monnaie_rendue', 'notes', 'date_echeance', 'reference_client',
     ];
 
     protected function casts(): array
@@ -25,6 +25,7 @@ class Vente extends Model
         return [
             'sous_total' => 'decimal:2',
             'remise' => 'decimal:2',
+            'remise_pourcentage' => 'decimal:2',
             'total' => 'decimal:2',
             'total_retourne' => 'decimal:2',
             'montant_paye' => 'decimal:2',

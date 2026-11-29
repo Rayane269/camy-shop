@@ -51,6 +51,7 @@ class NouvelleVente extends Component
     public string $nouveauClientType = 'particulier';
 
     // --- Totaux et paiement
+    /** Remise choisie : 0, 5, 10, 15, 20, 25 ou 30 % (config boutique.remises). */
     public $remise = 0;
 
     public array $paiements = [];
@@ -527,7 +528,28 @@ class NouvelleVente extends Component
     #[Computed]
     public function total(): float
     {
-        return max(0, $this->sousTotal - round((float) ($this->remise ?: 0)));
+        return max(0, $this->sousTotal - $this->montantRemise());
+    }
+
+    /** Montant de la remise en KMF (pourcentage choisi appliqué au sous-total). */
+    public function montantRemise(): float
+    {
+        return round($this->sousTotal * (float) ($this->remise ?: 0) / 100);
+    }
+
+    /** Pourcentages proposés ; au-delà de son plafond, un caissier ne peut pas les choisir. */
+    public function remisesProposees(): array
+    {
+        $max = auth()->user()?->estAdmin() ? 100 : (float) config('boutique.remise_max_caissier', 30);
+
+        return array_map(fn ($p) => ['pct' => $p, 'permis' => $p <= $max + 0.001], config('boutique.remises', []));
+    }
+
+    public function choisirRemise($pct): void
+    {
+        $pct = (float) $pct;
+        $permis = collect($this->remisesProposees())->firstWhere('pct', $pct);
+        $this->remise = $pct > 0 && $permis && $permis['permis'] ? $pct : 0;
     }
 
     #[Computed]
@@ -595,9 +617,10 @@ class NouvelleVente extends Component
                 'prix_unitaire' => (float) $l['prix'],
             ], $this->panier)),
             $this->paiements,
-            (float) ($this->remise ?: 0),
+            0,
             $this->notes ?: null,
             $this->commande,
+            remisePourcentage: (float) ($this->remise ?: 0),
         ));
 
         if (! $vente) {
@@ -670,7 +693,7 @@ class NouvelleVente extends Component
                 'total' => round((float) $l['quantite'] * (float) $l['prix']),
             ], $this->panier)),
             'sous_total' => $this->sousTotal,
-            'remise' => round((float) ($this->remise ?: 0)),
+            'remise' => $this->montantRemise(),
             'total' => $this->total,
             'verse' => $this->verse,
             'rendu' => max(0, $this->verse - $this->total),

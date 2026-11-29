@@ -123,7 +123,7 @@
             <div class="carte space-y-3 p-6">
                 @if ((float) $vente->remise > 0)
                     <div class="flex justify-between text-sm"><span class="text-slate-500">Sous-total</span><x-caisse.kmf :montant="$vente->sous_total" /></div>
-                    <div class="flex justify-between text-sm"><span class="text-slate-500">Remise</span><span>−<x-caisse.kmf :montant="$vente->remise" /></span></div>
+                    <div class="flex justify-between text-sm"><span class="text-slate-500">Remise{{ $vente->remise_pourcentage ? " ".$qte($vente->remise_pourcentage)." %" : "" }}</span><span>−<x-caisse.kmf :montant="$vente->remise" /></span></div>
                 @endif
                 <div class="flex items-end justify-between"><span class="etiquette">Total</span><x-caisse.kmf :montant="$vente->total" class="text-3xl font-black" /></div>
                 @if ((float) $vente->total_retourne > 0)

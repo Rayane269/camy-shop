@@ -61,7 +61,7 @@
     <table>
         @if ((float) $vente->remise > 0)
             <tr><td>Sous-total</td><td class="r">{{ $kmf($vente->sous_total) }}</td></tr>
-            <tr><td>Remise</td><td class="r">-{{ $kmf($vente->remise) }}</td></tr>
+            <tr><td>Remise{{ $vente->remise_pourcentage ? " ".$qte($vente->remise_pourcentage)." %" : "" }}</td><td class="r">-{{ $kmf($vente->remise) }}</td></tr>
         @endif
         <tr class="grand"><td>NET À PAYER</td><td class="r">{{ $kmf($vente->total) }} KMF</td></tr>
     </table>

@@ -38,5 +38,7 @@
         <env name="PERIPHERIQUES_URL" value="" force="true"/>
         <env name="PERIPHERIQUES_CLE" value="" force="true"/>
         <env name="BOUTIQUE_NOM" value="LIBRAIRIE CAMY" force="true"/>
+        <env name="BOUTIQUE_REMISES" value="5,10,15,20,25,30" force="true"/>
+        <env name="BOUTIQUE_REMISE_MAX_CAISSIER" value="30" force="true"/>
     </php>
 </phpunit>
