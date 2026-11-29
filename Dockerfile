@@ -1,29 +1,36 @@
-FROM php:8.3-fpm
+# ---- Étape 1 : compilation du CSS/JS de l'espace caisse (Tailwind + Vite)
+FROM node:22-alpine AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY vite.config.js ./
+COPY resources ./resources
+COPY app ./app
+RUN npm run build
 
-# Installation des dépendances système + Node.js (nécessaire pour Vite)
-RUN apt-get update && apt-get install -y \
-    git unzip libpng-dev libonig-dev libxml2-dev libpq-dev zip curl nginx \
-    libicu-dev libzip-dev \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs \
-    && docker-php-ext-configure intl \
-    && docker-php-ext-install pdo pdo_pgsql pgsql mbstring opcache gd intl zip
+# ---- Étape 2 : image de production : PHP 8.3 + serveur web FrankenPHP
+FROM dunglas/frankenphp:1-php8.3
 
-# Installation de Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+RUN install-php-extensions pdo_pgsql pgsql intl zip gd bcmath opcache pcntl
 
-WORKDIR /var/www
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+ENV SERVER_NAME=:80 \
+    COMPOSER_ALLOW_SUPERUSER=1 \
+    TZ=Indian/Comoro
+
+WORKDIR /app
+
+# Dépendances d'abord (cache Docker), puis le code
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
 
 COPY . .
-
-# Installation des dépendances PHP et compilation des assets Vite (CSS/JS)
-RUN composer install --no-dev --optimize-autoloader \
-    && npm install \
-    && npm run build
-
-# Permission sur les dossiers de stockage
-RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache
+COPY --from=assets /app/public/build ./public/build
+RUN composer dump-autoload --optimize --no-dev \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod +x docker/entrypoint.sh
 
 EXPOSE 80
-
-CMD php artisan config:clear && php artisan route:clear && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=80
+ENTRYPOINT ["docker/entrypoint.sh"]
+CMD ["frankenphp", "php-server", "--root", "public/", "--listen", ":80"]
