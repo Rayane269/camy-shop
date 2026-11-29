@@ -1,0 +1,68 @@
+# Camy Gestion — Docker Desktop sur le PC serveur Windows (192.168.8.111).
+# Lancement : docker compose up -d --build   puis ouvrir http://localhost:8000
+# Les postes de la librairie s'y connectent par http://192.168.8.111:8000 (voir docs/INSTALLATION-WINDOWS.md).
+# L'imprimante et l'afficheur client sont sur le poste Debian (192.168.8.102) : voir peripheriques/README.md.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    env_file: .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+    volumes:
+      - storage:/app/storage/app
+    depends_on:
+      - db
+
+  # Envoie les emails en attente (rapport de clôture) dès qu'internet est disponible
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+    entrypoint: ["php", "artisan", "queue:work", "--sleep=5"]
+    depends_on:
+      - app
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-camy}
+      POSTGRES_USER: ${DB_USERNAME:-camy}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-camy}
+      TZ: Indian/Comoro
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # Sauvegarde automatique de la base une fois par jour dans le dossier backups\ du projet
+  # (copier ce dossier sur une clé USB ou un disque externe chaque semaine)
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:-camy}
+      DB_USERNAME: ${DB_USERNAME:-camy}
+      DB_DATABASE: ${DB_DATABASE:-camy}
+      TZ: Indian/Comoro
+    volumes:
+      - ./backups:/backups
+      - ./docker/backup.sh:/backup.sh:ro
+    depends_on:
+      - db
+    entrypoint: ["sh", "/backup.sh"]
+
+volumes:
+  pgdata:
+  storage:

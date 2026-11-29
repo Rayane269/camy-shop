@@ -1,3 +1,75 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+/* Police embarquée : pas besoin d'internet */
+@import '@fontsource-variable/inter';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+@source '../../app/Livewire/**/*.php';
+
+@theme {
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+    /* Palette Librairie Camy — bleu marine et doré du logo (#051e3e, #ca9853) */
+    --color-camy-50: #f0f4fa;
+    --color-camy-100: #dde6f3;
+    --color-camy-200: #bccde6;
+    --color-camy-300: #8eaad3;
+    --color-camy-400: #5a80b9;
+    --color-camy-500: #3a609d;
+    --color-camy-600: #254a85;
+    --color-camy-700: #1c3a6b;
+    --color-camy-800: #142c54;
+    --color-camy-900: #0d2244;
+    --color-camy-950: #051e3e;
+
+    /* Doré du logo : chiffres clés, accents */
+    --color-or-50: #fbf6ee;
+    --color-or-100: #f5e9d3;
+    --color-or-200: #ead0a3;
+    --color-or-300: #ddb373;
+    --color-or-400: #ca9853;
+    --color-or-500: #b8803a;
+    --color-or-600: #9c672f;
+    --color-or-700: #7d5029;
+    --color-or: #ddb373;
+}
+
+@layer base {
+    [x-cloak] { display: none !important; }
+    body { -webkit-font-smoothing: antialiased; }
+    input[type=number]::-webkit-inner-spin-button { opacity: .4; }
+}
+
+/* Classes maison (utilisables aussi avec @apply) */
+@utility carte {
+    @apply rounded-3xl border border-slate-200/80 bg-white shadow-[0_12px_40px_-24px_rgba(5,30,62,0.35)];
+}
+@utility etiquette {
+    @apply text-[10px] font-black uppercase tracking-[0.18em] text-slate-400;
+}
+@utility champ {
+    @apply block w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-semibold text-slate-800 placeholder:font-medium placeholder:text-slate-400 focus:border-camy-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-camy-100;
+}
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-camy {
+    @apply btn bg-gradient-to-br from-camy-400 to-camy-600 text-white shadow-lg shadow-camy-200 hover:from-camy-500 hover:to-camy-700;
+}
+@utility btn-sombre {
+    @apply btn bg-camy-950 text-white hover:bg-black;
+}
+@utility btn-clair {
+    @apply btn border border-slate-200 bg-white text-slate-700 hover:border-camy-200 hover:text-camy-700;
+}
+@utility btn-danger {
+    @apply btn bg-red-600 text-white shadow-lg shadow-red-100 hover:bg-red-700;
+}
+@utility badge {
+    @apply inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-black uppercase tracking-wider;
+}
+@utility chiffre {
+    @apply font-black tabular-nums tracking-tight;
+}

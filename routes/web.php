@@ -1,83 +1,69 @@
 <?php
 
+use App\Http\Controllers\AfficheurController;
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\EtiquetteController;
+use App\Http\Controllers\ImpressionController;
+use App\Http\Controllers\MessageController;
+use App\Http\Middleware\EspaceCaisse;
+use App\Livewire\Auth\Connexion;
+use App\Livewire\Caisse;
+use App\Livewire\Compte\MotDePasse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\{
-    ProfileController,
-    CommandeController,
-    ClientController,
-    PaiementController,
-    AffichageClientController,
-    DashboardController,
-    ProduitController,
-    ClotureController
-};
 
-// 1. ACCUEIL & REDIRECTION
-Route::get('/', function () {
-    if (auth()->check()) {
-        return auth()->user()->role === 'admin' ? redirect('/admin') : redirect('/dashboard');
-    }
-    return view('welcome');
+/*
+| Deux espaces :
+|  - « / »      : espace caisse (caissiers, et admin/gérant quand ils vendent)
+|  - « /admin » : back-office Filament (admin, gérant, magasinier…)
+| Une seule page de connexion renvoie chacun vers son espace.
+*/
+
+Route::middleware('guest')->group(function () {
+    Route::livewire('/connexion', Connexion::class)->name('login');
 });
 
-// 2. ZONE AUTHENTIFIÉE (Admin & Caissier)
-Route::middleware('auth')->group(function () {
-    // Profil
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+Route::livewire('/mot-de-passe', MotDePasse::class)->middleware('auth')->name('mot-de-passe');
 
-    // ROUTES D'IMPRESSION (Accessibles partout)
-    Route::get('/commandes/{commande}/facture', [CommandeController::class, 'facture'])->name('commandes.facture');
-    Route::get('/commandes/{commande}/ticket', [CommandeController::class, 'ticket'])->name('commandes.ticket');
-    
-    // Nouvelle route : Impression physique directe sur l'Epson TM-T88III
-    Route::get('/commandes/{commande}/imprimer-physique', [CommandeController::class, 'imprimerTicketPhysique'])->name('commandes.imprimerPhysique');
+Route::post('/deconnexion', function () {
+    Auth::guard('web')->logout();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
 
-    Route::get('/produit/{produit}/etiquette', function (\App\Models\Produit $produit) {
-        return view('produits.etiquette', compact('produit'));
-    })->name('produit.etiquette');
+    return redirect()->route('login');
+})->middleware('auth')->name('logout');
 
-    // Route spécifique pour Filament (Impression en masse)
-    Route::get('/produits/impression-masse', function () {
-        $ids = session('print_ids', []);
-        $produits = \App\Models\Produit::whereIn('id', $ids)->get();
-        if ($produits->isEmpty()) return "Aucun produit sélectionné.";
-        return view('produits.etiquettes-masse', compact('produits'));
-    })->name('produit.etiquette.masse');
+Route::middleware(['auth', EspaceCaisse::class])->group(function () {
+    Route::livewire('/', Caisse\Accueil::class)->name('caisse.accueil');
+    Route::livewire('/vente', Caisse\NouvelleVente::class)->name('caisse.vente');
+    Route::livewire('/ventes', Caisse\MesVentes::class)->name('caisse.ventes');
+    Route::livewire('/ventes/{vente}', Caisse\DetailVente::class)->name('caisse.ventes.show');
+    Route::livewire('/commandes', Caisse\Commandes::class)->name('caisse.commandes');
+    Route::livewire('/clients', Caisse\Clients::class)->name('caisse.clients');
+    Route::livewire('/cloture', Caisse\Cloture::class)->name('caisse.cloture');
+    Route::view('/affichage-client', 'caisse.affichage-client')->name('caisse.affichage');
+    // Afficheur client branché sur le poste Debian (relais vers le service « peripheriques »)
+    Route::post('/afficheur', AfficheurController::class)->middleware('throttle:240,1')->name('caisse.afficheur');
 });
 
-// 3. ZONE CAISSIER (Spécifique)
-Route::middleware(['auth', 'verified', 'caissier'])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    Route::resource('commandes', CommandeController::class);
-    Route::patch('commandes/{commande}/statut', [CommandeController::class, 'updateStatut'])->name('commandes.update-statut');
-    
-    // Paiements
-    Route::get('commandes/{commande}/paiements/create', [PaiementController::class, 'create'])->name('paiements.create');
-    Route::post('commandes/{commande}/paiements', [PaiementController::class, 'store'])->name('paiements.store');
-    
-    // Retours (CORRIGÉ : {id} au lieu de {commande} pour éviter les conflits logistiques de conversion)
-    Route::get('/commandes/retour/{numero}', [CommandeController::class, 'retourScan'])->name('commandes.retour');
-    Route::post('/commandes/{id}/effectuer-retour', [CommandeController::class, 'effectuerRetour'])->name('commandes.effectuer-retour');
+// Documents imprimables (caisse et back-office)
+Route::get('/messages/whatsapp/{modele}/{type}/{id}', [MessageController::class, 'whatsapp'])
+    ->middleware('auth')->whereNumber('id')->name('messages.whatsapp');
 
-    // Clients & Produits
-    Route::resource('clients', ClientController::class);
-    Route::resource('produits', ProduitController::class)->only(['index', 'create', 'store']);
+Route::middleware('auth')->prefix('impression')->group(function () {
+    Route::get('ventes/{vente}/ticket', [ImpressionController::class, 'ticket'])->name('caisse.ticket');
+    Route::get('acomptes/{acompte}/recu', [ImpressionController::class, 'recuAcompte'])->name('caisse.recu-acompte');
+    Route::get('sessions/{session}/rapport', [ImpressionController::class, 'rapportSession'])->name('caisse.rapport');
 
-    // API & Affichage
-    Route::get('/api/produits/{produit}', function (\App\Models\Produit $produit) {
-        return response()->json(['id' => $produit->id, 'nom' => $produit->nom, 'prix' => $produit->prix]);
-    })->name('api.produits.show');
-    
-    Route::get('/affichage-client/{commande}', [AffichageClientController::class, 'show'])->name('affichage.client');
-    
-    // Clôture Journalière de Caisse
-    Route::post('/cloture-journaliere', [ClotureController::class, 'cloturerJournee'])->name('cloture.journee');
+    // Documents A4 du bureau (ajouter ?pdf=1 pour télécharger le PDF)
+    Route::get('devis/{devis}', [DocumentController::class, 'devis'])->name('documents.devis');
+    Route::get('factures/{vente}', [DocumentController::class, 'facture'])->name('documents.facture');
+    Route::get('commandes-achat/{commande}', [DocumentController::class, 'bonCommande'])->name('documents.bon-commande');
+    Route::get('rapport', [DocumentController::class, 'rapport'])->name('documents.rapport');
+    Route::get('paies/{paie}', [DocumentController::class, 'fichePaie'])->name('documents.fiche-paie');
+    Route::get('clients/{client}/releve', [DocumentController::class, 'releve'])->name('documents.releve');
+    Route::get('listes/{liste}', [DocumentController::class, 'liste'])->name('documents.liste');
+
+    // Planche d'étiquettes code-barre (articles sans code-barre, paquets, rayons)
+    Route::get('etiquettes', EtiquetteController::class)->name('documents.etiquettes');
 });
-
-// 4. AFFICHAGE PUBLIC (Temp)
-Route::get('/affichage-client-temp/{tempId}', function ($tempId) { return view('affichage-client-temp', compact('tempId')); });
-Route::get('/affichage-client-temp/{tempId}/article', [CommandeController::class, 'ajouterArticleTemp']);
-
-require __DIR__.'/auth.php';
