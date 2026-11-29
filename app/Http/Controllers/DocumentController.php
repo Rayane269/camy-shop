@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\CommandeAchat;
 use App\Models\Devis;
+use App\Models\ListeScolaire;
 use App\Models\Paie;
 use App\Models\Vente;
 use App\Services\RapportService;
@@ -90,11 +91,28 @@ class DocumentController extends Controller
 
         return $this->rendre($request, 'impression.releve', [
             'ventes' => $ventes,
+            'acompte' => $client->soldeAcompte(),
             'titre' => 'Relevé de compte',
             'numero' => 'C'.str_pad((string) $client->id, 5, '0', STR_PAD_LEFT),
             'date' => now()->format('d/m/Y'),
             'destinataire' => $this->client($client),
         ], 'Releve-'.str($client->nom)->slug());
+    }
+
+    /** Liste scolaire avec les prix de la librairie (à remettre aux parents ou à l'école). */
+    public function liste(Request $request, ListeScolaire $liste): Response
+    {
+        abort_unless($request->user()->estAdmin() || $request->user()->peutEncaisser() || $request->user()->peutGererStock(), 403);
+        $liste->load('lignes.produit', 'client');
+
+        return $this->rendre($request, 'impression.liste-scolaire', [
+            'liste' => $liste,
+            'titre' => 'Liste '.$liste->niveau,
+            'numero' => $liste->annee_scolaire,
+            'date' => now()->format('d/m/Y'),
+            'objet' => $liste->ecole,
+            'destinataire' => $liste->client ? $this->client($liste->client) : null,
+        ], 'Liste-'.str($liste->ecole.' '.$liste->niveau)->slug());
     }
 
     private function client(Client $c): array

@@ -3,6 +3,7 @@
 namespace App\Services\Impression;
 
 use App\Enums\ModePaiement;
+use App\Models\Acompte;
 use App\Models\Vente;
 use Illuminate\Support\Facades\Http;
 use Mike42\Escpos\CapabilityProfile;
@@ -104,6 +105,68 @@ class ImprimanteTicket
                 $p->text($b['site']."\n");
             }
 
+            $p->feed(3);
+            $p->cut();
+
+            if ($ouvrirTiroir && config('imprimante.tiroir')) {
+                $p->pulse();
+            }
+        });
+    }
+
+    /** Reçu d'acompte : réservation de manuels, colis de rentrée, avance. */
+    public function imprimerAcompte(Acompte $acompte, bool $ouvrirTiroir = false): void
+    {
+        $acompte->loadMissing(['client', 'user', 'commande.lignes']);
+
+        $this->imprimer(function (Printer $p) use ($acompte, $ouvrirTiroir) {
+            $this->entete($p);
+            $p->setJustification(Printer::JUSTIFY_CENTER);
+            $p->selectPrintMode(Printer::MODE_DOUBLE_HEIGHT | Printer::MODE_EMPHASIZED);
+            $p->text((float) $acompte->montant >= 0 ? "RECU D'ACOMPTE\n" : "REMBOURSEMENT D'ACOMPTE\n");
+            $p->selectPrintMode();
+            $p->text($acompte->numero."\n".$acompte->created_at->format('d/m/Y H:i')."\n");
+            $p->setJustification(Printer::JUSTIFY_LEFT);
+            $this->separateur($p);
+            $p->text("Client : {$acompte->client->nom}\n");
+            if ($acompte->client->telephone) {
+                $p->text("Tel    : {$acompte->client->telephone}\n");
+            }
+            $p->text("Caisse : {$acompte->user->name}\n");
+
+            if ($c = $acompte->commande) {
+                $this->separateur($p);
+                $p->text("Commande {$c->numero}\n");
+                foreach ($c->lignes as $l) {
+                    $p->text($this->couper($l->designation)."\n");
+                    $p->text($this->ligne('  '.$this->qte($l->quantite).' x '.$this->kmf($l->prix_unitaire), $this->kmf($l->total)));
+                }
+                $p->text($this->ligne('Total commande', $this->kmf($c->total).' KMF'));
+            }
+            $this->separateur($p);
+
+            $p->selectPrintMode(Printer::MODE_DOUBLE_HEIGHT | Printer::MODE_EMPHASIZED);
+            $p->text($this->ligne((float) $acompte->montant >= 0 ? 'VERSE' : 'RENDU', $this->kmf(abs((float) $acompte->montant)).' KMF'));
+            $p->selectPrintMode();
+            $p->text($this->ligne('Mode', $acompte->mode?->label() ?? '—'));
+            if ($acompte->reference) {
+                $p->text('  Ref. '.$acompte->reference."\n");
+            }
+            if ($c) {
+                $p->text($this->ligne('Total verse', $this->kmf($c->acompteVerse())));
+                $p->setEmphasis(true);
+                $p->text($this->ligne('RESTE A LA LIVRAISON', $this->kmf($c->resteAPayer()).' KMF'));
+                $p->setEmphasis(false);
+            }
+            $p->text($this->ligne('Solde acompte client', $this->kmf($acompte->client->soldeAcompte())));
+            $this->separateur($p);
+            $p->setJustification(Printer::JUSTIFY_CENTER);
+            if ($c) {
+                $p->setBarcodeHeight(50);
+                $p->barcode('{B'.$c->numero, Printer::BARCODE_CODE128);
+                $p->text($c->numero."\n");
+            }
+            $p->text($this->couper('Presentez ce recu pour retirer votre commande.')."\n");
             $p->feed(3);
             $p->cut();
 

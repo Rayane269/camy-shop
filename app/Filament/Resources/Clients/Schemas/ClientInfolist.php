@@ -27,8 +27,15 @@ class ClientInfolist
                         TextEntry::make('ile')->label('Île')->placeholder('—'),
                         TextEntry::make('localite')->label('Ville / village')->placeholder('—'),
                         TextEntry::make('adresse')->placeholder('—')->columnSpanFull(),
+                        TextEntry::make('contact')->label('Personne à contacter')->placeholder('—'),
                         TextEntry::make('nif')->label('NIF')->placeholder('—'),
                         TextEntry::make('plafond_credit')->label('Plafond de crédit')->numeric(0)->suffix(' KMF'),
+                        TextEntry::make('encours')->label('Doit à la librairie')
+                            ->state(fn (Client $record) => number_format($record->encoursCredit(), 0, ',', ' ').' KMF')
+                            ->color(fn (Client $record) => $record->encoursCredit() > 0 ? 'danger' : null)->weight('bold'),
+                        TextEntry::make('acompte')->label('Acompte / avoir disponible')
+                            ->state(fn (Client $record) => number_format($record->soldeAcompte(), 0, ',', ' ').' KMF')
+                            ->color(fn (Client $record) => $record->soldeAcompte() > 0 ? 'success' : null)->weight('bold'),
                         TextEntry::make('created_at')->label('Client depuis')->date('d/m/Y'),
                         TextEntry::make('notes')->placeholder('—')->columnSpanFull(),
                     ]),

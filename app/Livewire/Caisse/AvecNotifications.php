@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Caisse;
 
+use App\Models\Acompte;
 use App\Models\Vente;
 use App\Services\Impression\ImpressionException;
 use App\Services\Impression\ImprimanteTicket;
@@ -42,6 +43,12 @@ trait AvecNotifications
     {
         $vente = $vente instanceof Vente ? $vente : Vente::findOrFail($vente);
         $this->imprimerOuNavigateur(fn (ImprimanteTicket $i) => $i->imprimerVente($vente, $ouvrirTiroir), route('caisse.ticket', $vente));
+    }
+
+    /** Reçu d'acompte remis au client (réservation, colis de rentrée). */
+    protected function imprimerAcompte(Acompte $acompte, bool $ouvrirTiroir = false): void
+    {
+        $this->imprimerOuNavigateur(fn (ImprimanteTicket $i) => $i->imprimerAcompte($acompte, $ouvrirTiroir), route('caisse.recu-acompte', $acompte));
     }
 
     private function imprimerOuNavigateur(callable $direct, string $urlNavigateur): void

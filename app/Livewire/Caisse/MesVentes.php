@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Caisse;
 
+use App\Models\CommandeClient;
 use App\Models\SessionCaisse;
 use App\Models\Vente;
 use Livewire\Attributes\Layout;
@@ -28,6 +29,11 @@ class MesVentes extends Component
         // « Scanner retour » : /ventes?retour=V26-000123 ouvre directement la vente
         if ($numero = trim((string) request('retour'))) {
             $vente = Vente::where('numero', strtoupper($numero))->first();
+            // Reçu d'acompte scanné par erreur ici : on ouvre la livraison de la commande
+            $commande = $vente ? null : CommandeClient::where('numero', strtoupper($numero))->first();
+            if ($commande?->statut->ouverte()) {
+                return $this->redirectRoute('caisse.vente', ['commande' => $commande->id], navigate: true);
+            }
             if ($vente) {
                 return $this->redirectRoute('caisse.ventes.show', ['vente' => $vente, 'retour' => 1], navigate: true);
             }

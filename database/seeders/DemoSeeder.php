@@ -12,6 +12,7 @@ use App\Models\CommandeAchat;
 use App\Models\Depot;
 use App\Models\Devis;
 use App\Models\Fournisseur;
+use App\Models\ListeScolaire;
 use App\Models\Marque;
 use App\Models\Produit;
 use App\Models\User;
@@ -122,6 +123,52 @@ class DemoSeeder extends Seeder
             'plafond_credit' => 300000,
         ]);
         Client::firstOrCreate(['nom' => 'Mme Fatima Said'], ['telephone' => '+269 332 10 10', 'ile' => 'ngazidja', 'localite' => 'Iconi']);
+
+        // Listes scolaires de la rentrée (telles que les écoles les remettent aux parents)
+        $fundi = Client::where('nom', 'École privée Fundi Said Mohamed')->first();
+        $annee = ListeScolaire::anneeEnCours();
+        $listes = [
+            ['École privée Fundi Said Mohamed', 'CM2', $fundi, [
+                ['MAN-MATH-CM2', 'Pour comprendre les maths CM2 (Hachette)', 1],
+                ['MAN-FR-CM2', 'Pour comprendre le français CM2 (Hachette)', 1],
+                ['DIC-LAR-POCHE', 'Dictionnaire Larousse de poche', 1],
+                ['CAH-96-GC', 'Cahiers 96 pages grands carreaux', 8],
+                ['CAH-200-GC', 'Cahiers 200 pages grands carreaux', 2],
+                ['STY-BIC-B', 'Stylos bleus', 4],
+                ['STY-BIC-R', 'Stylos rouges', 2],
+                ['CRA-HB', 'Crayons à papier HB', 2],
+                ['GOM-BL', 'Gomme', 1],
+                ['KIT-GEO', 'Règle, équerre, rapporteur, compas', 1],
+                ['PROT-CAH', 'Protège-cahiers', 10],
+                [null, 'Blouse blanche (non vendue ici)', 1],
+                ['CALC-FX', 'Calculatrice', 1, true],
+            ]],
+            ['École privée Fundi Said Mohamed', '6e', $fundi, [
+                ['MAN-MATH-6', 'Myriade Mathématiques 6e (Bordas)', 1],
+                ['CAH-200-GC', 'Cahiers 200 pages', 6],
+                ['CLAS-A4', 'Classeur A4', 1],
+                ['STY-BIC-B', 'Stylos bleus', 4],
+                ['KIT-GEO', 'Kit de géométrie', 1],
+                ['CALC-FX', 'Calculatrice scientifique', 1],
+            ]],
+            ['EPP Moroni Iroungoudjani', 'CP', null, [
+                ['MAN-LECT-CP', 'Ribambelle CP série jaune', 1],
+                ['QAIDA-NUR', 'Qaida Nouraniya', 1],
+                ['CAH-48-PC', 'Cahiers 48 pages', 6],
+                ['ARD-A4', 'Ardoise + feutre', 1],
+                ['CRA-HB', 'Crayons', 3],
+                ['GOM-BL', 'Gommes', 2],
+            ]],
+        ];
+        foreach ($listes as [$ecole, $niveau, $clientEcole, $lignes]) {
+            $liste = ListeScolaire::create(['ecole' => $ecole, 'niveau' => $niveau, 'annee_scolaire' => $annee, 'client_id' => $clientEcole?->id]);
+            foreach ($lignes as $i => $l) {
+                $liste->lignes()->create([
+                    'produit_id' => $l[0] ? $p($l[0])->id : null, 'designation' => $l[1], 'quantite' => $l[2],
+                    'facultatif' => $l[3] ?? false, 'ordre' => $i,
+                ]);
+            }
+        }
 
         // Proforma demandée par le ministère (bon de commande à venir)
         $devis = Devis::create([

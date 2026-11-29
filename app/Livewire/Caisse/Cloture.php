@@ -90,9 +90,14 @@ class Cloture extends Component
     public function render()
     {
         $session = $this->session;
+        // Encaissements par moyen : ventes + acomptes versés (les acomptes remboursés sont déduits)
+        $parMode = $session?->totauxParMode() ?? [];
+        foreach ($session?->acomptesParMode() ?? [] as $mode => $montant) {
+            $parMode[$mode] = ($parMode[$mode] ?? 0) + $montant;
+        }
 
         return view('livewire.caisse.cloture', [
-            'parMode' => $session?->totauxParMode() ?? [],
+            'parMode' => $parMode,
             'rembourse' => $session?->remboursementsParMode() ?? [],
             'attendues' => $session?->especesAttendues() ?? 0,
             'modes' => ModePaiement::cases(),

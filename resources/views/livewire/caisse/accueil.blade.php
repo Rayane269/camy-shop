@@ -44,12 +44,12 @@
                 </div>
 
                 <button type="submit" class="btn-camy w-full py-4 text-base uppercase tracking-widest">
-                    <x-heroicon-o-bolt class="size-5" /> Ouvrir et commencer à vendre
+                    <x-heroicon-o-book-open class="size-5" /> Ouvrir et commencer à vendre
                 </button>
             </form>
 
             <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-camy-600 to-camy-950 p-8 text-white lg:col-span-2">
-                <x-heroicon-s-bolt class="absolute -right-6 -top-6 size-40 text-white/5" />
+                <x-heroicon-s-book-open class="absolute -right-6 -top-6 size-40 text-white/5" />
                 <p class="etiquette text-camy-200">Rappel</p>
                 <ul class="mt-4 space-y-3 text-sm text-camy-50">
                     <li class="flex gap-2"><x-heroicon-o-check-circle class="size-5 shrink-0 text-camy-300" /> La douchette marche partout sur l'écran de vente.</li>
@@ -80,7 +80,7 @@
                 <p class="relative mt-3 text-xs font-bold text-slate-400">Huri Money + MVola</p>
             </div>
             <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-camy-500 to-camy-950 p-6 text-white shadow-xl shadow-camy-200">
-                <x-heroicon-s-bolt class="absolute -right-4 -top-4 size-28 text-white/10" />
+                <x-heroicon-s-book-open class="absolute -right-4 -top-4 size-28 text-white/10" />
                 <p class="etiquette relative text-camy-200">Chiffre d'affaires</p>
                 <p class="chiffre relative mt-2 text-3xl"><x-caisse.kmf :montant="$stats['ca']" /></p>
                 @if ($stats['credit'] > 0)

@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Enums\ModePaiement;
+use App\Enums\StatutCommandeClient;
 use App\Enums\TypeMouvement;
 use App\Jobs\EnvoyerRapportCloture;
 use App\Models\Client;
+use App\Models\CommandeClient;
 use App\Models\Conditionnement;
 use App\Models\Depot;
 use App\Models\Paiement;
@@ -23,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  */
 class CaisseService
 {
-    public function __construct(private StockService $stock) {}
+    public function __construct(private StockService $stock, private AcompteService $acomptes) {}
 
     // ------------------------------------------------------------------ session
 
@@ -91,10 +93,11 @@ class CaisseService
         array $paiements,
         float $remise = 0,
         ?string $notes = null,
+        ?CommandeClient $commande = null, // livraison d'une commande / d'un colis réservé
     ): Vente {
         $this->verifierSessionOuverte($session);
 
-        return $this->enregistrerVente($session, $session->depot, $vendeur, $client, $lignes, $paiements, $remise, $notes);
+        return $this->enregistrerVente($session, $session->depot, $vendeur, $client, $lignes, $paiements, $remise, $notes, commande: $commande);
     }
 
     /**
@@ -117,6 +120,7 @@ class CaisseService
         bool $verifierDroits = true, // false quand l'appelant a déjà contrôlé les droits
         bool $sortirStock = true,
         ?string $referenceClient = null, // n° de bon de commande de l'administration / de l'école
+        ?CommandeClient $commande = null,
     ): Vente {
         if ($verifierDroits && ! $vendeur->estAdmin()) {
             throw new CaisseException('Seuls l\'administrateur et le gérant peuvent établir une facture.');
@@ -128,7 +132,7 @@ class CaisseService
 
         return $this->enregistrerVente(
             $session, $depot, $vendeur, $client, $lignes, $paiements, $remise, $notes,
-            bureau: true, echeance: $echeance, sortirStock: $sortirStock, referenceClient: $referenceClient,
+            bureau: true, echeance: $echeance, sortirStock: $sortirStock, referenceClient: $referenceClient, commande: $commande,
         );
     }
 
@@ -145,12 +149,28 @@ class CaisseService
         ?\DateTimeInterface $echeance = null,
         bool $sortirStock = true,
         ?string $referenceClient = null,
+        ?CommandeClient $commande = null,
     ): Vente {
         if (empty($lignes)) {
             throw new CaisseException('Le panier est vide.');
         }
 
-        return DB::transaction(function () use ($session, $depot, $vendeur, $client, $lignes, $paiements, $remise, $notes, $bureau, $echeance, $sortirStock, $referenceClient) {
+        return DB::transaction(function () use ($session, $depot, $vendeur, $client, $lignes, $paiements, $remise, $notes, $bureau, $echeance, $sortirStock, $referenceClient, $commande) {
+            if ($commande) {
+                $commande = CommandeClient::whereKey($commande->id)->lockForUpdate()->firstOrFail();
+                if (! $commande->statut->ouverte()) {
+                    throw new CaisseException("La commande {$commande->numero} est déjà {$commande->statut->label()}.");
+                }
+                if ($commande->client_id !== $client->id) {
+                    throw new CaisseException("La commande {$commande->numero} appartient à un autre client.");
+                }
+            }
+
+            // Livraison d'une commande : le prix convenu à la réservation est tenu, même si le catalogue a changé
+            $prixConvenus = $commande
+                ? $commande->lignes()->get()->mapWithKeys(fn ($l) => [$l->produit_id.'-'.($l->conditionnement_id ?? 0) => (float) $l->prix_unitaire])->all()
+                : [];
+
             // 1. Lignes : prix recalculés côté serveur
             $lignesPreparees = [];
             foreach ($lignes as $l) {
@@ -193,7 +213,10 @@ class CaisseService
                 $facteur = $conditionnement ? (float) $conditionnement->quantite : 1.0;
 
                 $prix = $client->prixPour($produit, $quantite, $conditionnement);
-                if ($prixDemande !== null && abs($prixDemande - $prix) > 0.009) {
+                $convenu = $prixConvenus[$produit->id.'-'.($conditionnement?->id ?? 0)] ?? null;
+                if ($convenu !== null && $prixDemande !== null && abs($prixDemande - $convenu) < 0.009) {
+                    $prix = $convenu;
+                } elseif ($prixDemande !== null && abs($prixDemande - $prix) > 0.009) {
                     if (! $vendeur->estAdmin()) {
                         throw new CaisseException('Seuls l\'administrateur et le gérant peuvent modifier un prix.');
                     }
@@ -226,6 +249,10 @@ class CaisseService
             // 3. Paiements : le surplus en espèces devient la monnaie rendue
             $paiements = $this->normaliserPaiements($paiements);
             $this->verifierEspecesEnCaisse($paiements, $session);
+            $parAcompte = array_sum(array_map(fn ($p) => $p['mode'] === ModePaiement::Acompte ? $p['montant'] : 0, $paiements));
+            if ($parAcompte > $total + 0.009) {
+                throw new CaisseException('L\'acompte utilisé dépasse le montant de la vente.');
+            }
             $verse = array_sum(array_column($paiements, 'montant'));
             $rendu = 0.0;
 
@@ -292,6 +319,9 @@ class CaisseService
             }
 
             foreach ($paiements as $p) {
+                if ($p['mode'] === ModePaiement::Acompte) {
+                    $this->acomptes->utiliser($client, $p['montant'], $vente->id, $vendeur, $session, $commande);
+                }
                 $vente->paiements()->create([
                     'session_caisse_id' => $session?->id,
                     'user_id' => $vendeur->id,
@@ -300,6 +330,8 @@ class CaisseService
                     'reference' => $p['reference'],
                 ]);
             }
+
+            $commande?->update(['statut' => StatutCommandeClient::Livree, 'vente_id' => $vente->id]);
 
             return $vente->fresh(['lignes', 'paiements', 'client']);
         });
@@ -326,6 +358,10 @@ class CaisseService
 
             if ($montant > $vente->resteDu()) {
                 throw new CaisseException('Le montant dépasse le reste dû ('.number_format($vente->resteDu(), 0, ',', ' ').' KMF).');
+            }
+
+            if ($mode === ModePaiement::Acompte) {
+                $this->acomptes->utiliser($vente->client, $montant, $vente->id, $user, $session);
             }
 
             $vente->increment('montant_paye', $montant);
@@ -355,7 +391,7 @@ class CaisseService
         ModePaiement $modeRemboursement = ModePaiement::Especes,
     ): Retour {
         return DB::transaction(function () use ($vente, $session, $user, $quantites, $motif, $remettreEnStock, $modeRemboursement) {
-            $vente = Vente::with('lignes.produit', 'depot')->whereKey($vente->id)->lockForUpdate()->firstOrFail();
+            $vente = Vente::with('lignes.produit', 'depot', 'client')->whereKey($vente->id)->lockForUpdate()->firstOrFail();
 
             // Délai d'échange pour les caissiers (48 h par défaut) ; l'admin et le gérant peuvent toujours reprendre
             $delai = (int) config('boutique.delai_retour_heures', 48);
@@ -392,7 +428,13 @@ class CaisseService
             $nouveauNet = $vente->netAPayer() - $valeur;
             $aRembourser = max(0, round($vente->payeNet() - $nouveauNet));
 
-            if ($aRembourser > 0) {
+            // Remboursement « en avoir » : crédité sur le compte du client, aucun argent ne sort
+            $enAvoir = $modeRemboursement === ModePaiement::Acompte;
+            if ($aRembourser > 0 && $enAvoir && $vente->client->estComptoir()) {
+                throw new CaisseException('Un avoir ne peut être fait qu\'à un client enregistré : remboursez en espèces ou choisissez le client.');
+            }
+
+            if ($aRembourser > 0 && ! $enAvoir) {
                 if (! $session || ! $session->estOuverte()) {
                     throw new CaisseException('Un remboursement nécessite une caisse ouverte.');
                 }
@@ -427,6 +469,9 @@ class CaisseService
             $vente->increment('total_retourne', $valeur);
             if ($aRembourser > 0) {
                 $vente->increment('montant_rembourse', $aRembourser);
+                if ($enAvoir) {
+                    $this->acomptes->crediterAvoir($vente->client, $aRembourser, $retour->id, $user, $session);
+                }
             }
 
             return $retour->fresh('lignes');

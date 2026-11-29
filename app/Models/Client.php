@@ -72,6 +72,22 @@ class Client extends Model
         return $produit->prixUnitaire($quantite, $this->aTarifGros());
     }
 
+    public function acomptes(): HasMany
+    {
+        return $this->hasMany(Acompte::class)->orderBy('id');
+    }
+
+    public function commandes(): HasMany
+    {
+        return $this->hasMany(CommandeClient::class);
+    }
+
+    /** Ce que la librairie doit au client : acomptes versés et avoirs non encore utilisés. */
+    public function soldeAcompte(): float
+    {
+        return round((float) $this->acomptes()->sum('montant'), 2);
+    }
+
     public function messages(): HasMany
     {
         return $this->hasMany(MessageEnvoye::class);

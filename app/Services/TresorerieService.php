@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\CategorieOperation;
 use App\Enums\StatutCommandeAchat;
+use App\Models\Acompte;
 use App\Models\CommandeAchat;
 use App\Models\CompteTresorerie;
 use App\Models\OperationTresorerie;
@@ -26,7 +27,8 @@ class TresorerieService
 
     public function depuisPaiement(Paiement $paiement): ?OperationTresorerie
     {
-        if ($this->dejaEnregistre($paiement) || (float) $paiement->montant == 0.0) {
+        // Paiement par acompte / avoir : l'argent est entré au versement (voir depuisAcompte)
+        if ($this->dejaEnregistre($paiement) || (float) $paiement->montant == 0.0 || ! $paiement->mode->estArgent()) {
             return null;
         }
         $paiement->loadMissing('vente.client');
@@ -47,8 +49,9 @@ class TresorerieService
 
     public function depuisRetour(Retour $retour): ?OperationTresorerie
     {
-        if ($this->dejaEnregistre($retour) || (float) $retour->montant_rembourse <= 0 || ! $retour->mode_remboursement) {
-            return null;
+        if ($this->dejaEnregistre($retour) || (float) $retour->montant_rembourse <= 0 || ! $retour->mode_remboursement
+            || ! $retour->mode_remboursement->estArgent()) {
+            return null; // remboursé en avoir : rien ne sort de la caisse
         }
         $retour->loadMissing('vente');
 
@@ -61,6 +64,29 @@ class TresorerieService
             'source_type' => Retour::class,
             'source_id' => $retour->id,
             'user_id' => $retour->user_id,
+        ]);
+    }
+
+    /** Versement d'acompte (entrée d'argent) ou remboursement d'acompte (sortie). Utilisations et avoirs : rien. */
+    public function depuisAcompte(Acompte $acompte): ?OperationTresorerie
+    {
+        if ($this->dejaEnregistre($acompte) || ! $acompte->type->bougeDeLArgent() || ! $acompte->mode || abs((float) $acompte->montant) < 0.01) {
+            return null;
+        }
+        $acompte->loadMissing('client', 'commande');
+        $versement = (float) $acompte->montant > 0;
+
+        return $this->creer([
+            'compte_id' => CompteTresorerie::pourMode($acompte->mode)->id,
+            'date_operation' => $acompte->created_at ?? now(),
+            'montant' => (float) $acompte->montant,
+            'categorie' => $versement ? CategorieOperation::Encaissement : CategorieOperation::Remboursement,
+            'libelle' => trim(($versement ? 'Acompte ' : 'Remboursement d\'acompte ').$acompte->numero
+                .($acompte->commande ? ' (commande '.$acompte->commande->numero.')' : '').' — '.$acompte->client?->nom),
+            'reference' => $acompte->reference,
+            'source_type' => Acompte::class,
+            'source_id' => $acompte->id,
+            'user_id' => $acompte->user_id,
         ]);
     }
 

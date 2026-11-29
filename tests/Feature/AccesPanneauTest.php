@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\Client;
+use App\Models\ListeScolaire;
 use App\Models\User;
+use App\Services\CommandeClientService;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\ReferentielSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,6 +39,11 @@ class AccesPanneauTest extends TestCase
     public function test_un_admin_voit_tout_le_back_office_et_la_caisse(): void
     {
         $admin = $this->utilisateur(Role::Admin);
+        app(CommandeClientService::class)->creer(
+            Client::where('nom', 'Mme Fatima Said')->first(),
+            [['produit_id' => 1, 'quantite' => 2]], $admin,
+            ListeScolaire::first(), acompte: ['mode' => 'mvola', 'montant' => 500],
+        );
 
         foreach (['/admin', '/admin/produits', '/admin/produits/create', '/admin/produits/1', '/admin/produits/1/edit',
             '/admin/mouvements-stock', '/admin/categories', '/admin/marques', '/admin/depots',
@@ -46,6 +54,8 @@ class AccesPanneauTest extends TestCase
             '/admin/commandes-fournisseurs/1/edit', '/admin/clients/1',
             '/impression/devis/1', '/impression/commandes-achat/1', '/impression/clients/1/releve',
             '/impression/etiquettes?produits=1,2&n=2', '/impression/etiquettes?conditionnements=1:5',
+            '/admin/listes-scolaires', '/admin/listes-scolaires/create', '/admin/listes-scolaires/1', '/admin/listes-scolaires/1/edit',
+            '/impression/listes/1', '/impression/listes/1?pdf=1', '/admin/commandes-clients', '/admin/commandes-clients/1', '/commandes',
             '/', '/ventes', '/clients', '/cloture', '/affichage-client'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }

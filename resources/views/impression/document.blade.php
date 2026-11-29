@@ -87,13 +87,15 @@
                 @endisset
             </td>
             <td style="width: 50%; padding-left: 8px">
-                <div class="bloc">
-                    <div class="bloc-titre">{{ $destinataire['titre'] }}</div>
-                    <div class="b" style="font-size: 12px">{{ $destinataire['nom'] }}</div>
-                    @foreach ($destinataire['lignes'] ?? [] as $ligne)
-                        @if ($ligne) <div>{{ $ligne }}</div> @endif
-                    @endforeach
-                </div>
+                @if (! empty($destinataire))
+                    <div class="bloc">
+                        <div class="bloc-titre">{{ $destinataire['titre'] }}</div>
+                        <div class="b" style="font-size: 12px">{{ $destinataire['nom'] }}</div>
+                        @foreach ($destinataire['lignes'] ?? [] as $ligne)
+                            @if ($ligne) <div>{{ $ligne }}</div> @endif
+                        @endforeach
+                    </div>
+                @endif
             </td>
         </tr>
     </table>

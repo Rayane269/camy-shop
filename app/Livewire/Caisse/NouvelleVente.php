@@ -6,13 +6,18 @@ use App\Enums\Ile;
 use App\Enums\ModePaiement;
 use App\Enums\TypeClient;
 use App\Models\Client;
+use App\Models\CommandeClient;
+use App\Models\ListeScolaire;
 use App\Models\Produit;
 use App\Models\SessionCaisse;
 use App\Services\CaisseService;
+use App\Services\CommandeClientService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
@@ -55,6 +60,20 @@ class NouvelleVente extends Component
     /** Dernière vente validée (écran « merci » + réimpression). */
     public ?array $derniereVente = null;
 
+    // --- Liste scolaire
+    public bool $panneauListe = false;
+
+    public string $rechercheListe = '';
+
+    // --- Livraison d'une commande client (réservation, colis de rentrée) : /vente?commande=12
+    #[Url(as: 'commande')]
+    public ?int $commandeId = null;
+
+    // --- Enregistrer le panier comme commande (au lieu d'une vente)
+    public bool $panneauCommande = false;
+
+    public ?string $datePrevue = null;
+
     public function mount()
     {
         if (! $this->session) {
@@ -63,7 +82,11 @@ class NouvelleVente extends Component
             return $this->redirectRoute('caisse.accueil', navigate: true);
         }
 
+        $commande = $this->commandeId;
         $this->reinitialiser();
+        if ($commande) {
+            $this->chargerCommande($commande);
+        }
     }
 
     #[Computed]
@@ -215,7 +238,7 @@ class NouvelleVente extends Component
     {
         $l = $this->panier[$cle] ?? null;
         $produit = $l ? Produit::find($l['produit_id']) : null;
-        if (! $produit) {
+        if (! $produit || ! empty($l['convenu'])) {
             return;
         }
 
@@ -228,6 +251,168 @@ class NouvelleVente extends Component
         $this->panier[$cle]['prix_base'] = $base;
     }
 
+    // ================================================================ listes scolaires
+
+    #[Computed]
+    public function listesTrouvees(): Collection
+    {
+        $terme = trim($this->rechercheListe);
+
+        return ListeScolaire::actives()
+            ->withCount('lignes')
+            ->when($terme !== '', fn ($q) => $q->where(fn ($q) => $q
+                ->whereLike('ecole', "%{$terme}%")->orWhereLike('niveau', "%{$terme}%")))
+            ->orderByRaw('CASE WHEN annee_scolaire = ? THEN 0 ELSE 1 END', [ListeScolaire::anneeEnCours()])
+            ->orderByDesc('annee_scolaire')->orderBy('ecole')->orderBy('niveau')
+            ->limit(12)
+            ->get();
+    }
+
+    /** Le parent apporte la liste de l'école : tout passe au panier d'un clic. */
+    public function chargerListe(int $id, bool $avecFacultatifs = false): void
+    {
+        $liste = ListeScolaire::with('lignes.produit')->find($id);
+        if (! $liste) {
+            return;
+        }
+
+        $absents = [];
+        foreach ($liste->lignes as $l) {
+            if ($l->facultatif && ! $avecFacultatifs) {
+                continue;
+            }
+            if (! $l->produit || ! $l->produit->actif) {
+                $absents[] = $l->designation;
+
+                continue;
+            }
+            $this->ajouter($l->produit_id, null, (float) $l->quantite, bip: false);
+        }
+
+        $this->panneauListe = false;
+        $this->rechercheListe = '';
+        $this->dispatch('bip', type: 'ok');
+        $this->succes(
+            $absents ? 'À voir avec le client (pas au catalogue) : '.implode(', ', $absents) : 'Vérifiez les quantités et le stock de chaque ligne.',
+            "Liste {$liste->niveau} — {$liste->ecole} ajoutée",
+        );
+    }
+
+    // ================================================================ commandes clients et acomptes
+
+    #[Computed]
+    public function commande(): ?CommandeClient
+    {
+        return $this->commandeId ? CommandeClient::with('lignes', 'client')->find($this->commandeId) : null;
+    }
+
+    /** Livraison : les articles de la commande passent au panier, au prix convenu, et l'acompte est proposé. */
+    public function chargerCommande(int $id): void
+    {
+        $commande = CommandeClient::with('lignes', 'client')->find($id);
+        if (! $commande || ! $commande->statut->ouverte()) {
+            $this->erreur('Cette commande n\'est plus à livrer.');
+            $this->commandeId = null;
+
+            return;
+        }
+
+        $this->commandeId = $commande->id;
+        $this->modeClient = 'fidele';
+        $this->clientId = $commande->client_id;
+        $this->panier = [];
+        foreach ($commande->lignes as $l) {
+            $this->ajouter($l->produit_id, $l->conditionnement_id, (float) $l->quantite, bip: false);
+            $cle = self::cle($l->produit_id, $l->conditionnement_id);
+            if (isset($this->panier[$cle])) {
+                $this->panier[$cle]['prix'] = (float) $l->prix_unitaire;
+                $this->panier[$cle]['prix_base'] = (float) $l->prix_unitaire;
+                $this->panier[$cle]['convenu'] = true; // prix de la réservation, tenu à la livraison
+            }
+        }
+        unset($this->commande);
+        $this->utiliserAcompte();
+    }
+
+    public function oublierCommande(): void
+    {
+        $this->reinitialiser();
+    }
+
+    #[Computed]
+    public function soldeAcompte(): float
+    {
+        return $this->clientId ? max(0, $this->client()->soldeAcompte()) : 0.0;
+    }
+
+    /** Règle la vente avec l'acompte / l'avoir du client (dans la limite de son solde). */
+    public function utiliserAcompte(): void
+    {
+        unset($this->soldeAcompte);
+        $solde = $this->soldeAcompte;
+        if ($solde <= 0) {
+            return;
+        }
+
+        $this->paiements = array_values(array_filter($this->paiements, fn ($p) => $p['mode'] !== ModePaiement::Acompte->value && (float) ($p['montant'] ?: 0) > 0));
+        $montant = min($solde, $this->total);
+        array_unshift($this->paiements, ['mode' => ModePaiement::Acompte->value, 'montant' => $montant, 'reference' => null]);
+        if ($this->total - $montant > 0) {
+            $this->paiements[] = ['mode' => ModePaiement::Especes->value, 'montant' => null, 'reference' => null];
+        }
+    }
+
+    /**
+     * Le panier devient une commande (manuels à recevoir, colis à préparer) : rien ne sort du stock,
+     * l'argent versé maintenant est un acompte.
+     */
+    public function enregistrerCommande(CommandeClientService $service): void
+    {
+        if (empty($this->panier)) {
+            $this->erreur('Le panier est vide.');
+
+            return;
+        }
+        if (! $this->clientId) {
+            $this->erreur('Choisissez ou créez le client (nom et téléphone) pour le prévenir quand ce sera prêt.', 'Client obligatoire');
+
+            return;
+        }
+
+        $versements = array_values(array_filter($this->paiements, fn ($p) => (float) ($p['montant'] ?: 0) > 0 && $p['mode'] !== ModePaiement::Acompte->value));
+        if (count($versements) > 1) {
+            $this->erreur('Un seul moyen de paiement pour l\'acompte (ajoutez les autres ensuite depuis « Commandes »).');
+
+            return;
+        }
+
+        $commande = $this->executer(fn () => $service->creer(
+            $this->client(),
+            array_values(array_map(fn ($l) => [
+                'produit_id' => $l['produit_id'],
+                'conditionnement_id' => $l['conditionnement_id'] ?? null,
+                'quantite' => (float) $l['quantite'],
+                'prix_unitaire' => (float) $l['prix'],
+            ], $this->panier)),
+            auth()->user(),
+            datePrevue: $this->datePrevue ? Carbon::parse($this->datePrevue) : null,
+            notes: $this->notes ?: null,
+            acompte: $versements ? ['mode' => $versements[0]['mode'], 'montant' => (float) $versements[0]['montant'], 'reference' => $versements[0]['reference'] ?? null] : null,
+            session: $this->session,
+        ));
+
+        if (! $commande) {
+            return;
+        }
+
+        $this->succes('Acompte : '.number_format($commande->acompteVerse(), 0, ',', ' ').' KMF — reste à la livraison : '.number_format($commande->resteAPayer(), 0, ',', ' ').' KMF',
+            "Commande {$commande->numero} enregistrée");
+        if ($acompte = $commande->acomptes()->latest('id')->first()) {
+            $this->imprimerAcompte($acompte, ouvrirTiroir: $acompte->mode === ModePaiement::Especes);
+        }
+        $this->reinitialiser();
+    }
+
     // ================================================================ client
 
     public function client(): Client
@@ -237,6 +422,9 @@ class NouvelleVente extends Component
 
     public function choisirModeClient(string $mode): void
     {
+        if ($this->commandeId) {
+            return; // livraison de commande : le client est celui de la commande
+        }
         $this->modeClient = $mode === 'fidele' ? 'fidele' : 'comptoir';
         if ($this->modeClient === 'comptoir') {
             $this->clientId = null;
@@ -270,13 +458,20 @@ class NouvelleVente extends Component
     public function choisirClient(int $id): void
     {
         $this->clientId = $id;
+        unset($this->soldeAcompte);
         $this->rechercheClient = '';
         $this->recalculerPrix();
     }
 
     public function oublierClient(): void
     {
+        if ($this->commandeId) {
+            $this->erreur('Livraison de commande : le client ne peut pas changer.');
+
+            return;
+        }
         $this->clientId = null;
+        $this->paiements = array_values(array_filter($this->paiements, fn ($p) => $p['mode'] !== ModePaiement::Acompte->value)) ?: [['mode' => ModePaiement::Especes->value, 'montant' => null, 'reference' => null]];
         $this->recalculerPrix();
     }
 
@@ -402,6 +597,7 @@ class NouvelleVente extends Component
             $this->paiements,
             (float) ($this->remise ?: 0),
             $this->notes ?: null,
+            $this->commande,
         ));
 
         if (! $vente) {
@@ -436,6 +632,11 @@ class NouvelleVente extends Component
     public function reinitialiser(): void
     {
         $this->panier = [];
+        $this->commandeId = null;
+        $this->panneauCommande = false;
+        $this->panneauListe = false;
+        $this->datePrevue = null;
+        unset($this->commande, $this->soldeAcompte);
         $this->recherche = '';
         $this->modeClient = 'comptoir';
         $this->clientId = null;

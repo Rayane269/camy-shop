@@ -5,6 +5,7 @@
         ['route' => 'caisse.accueil', 'actif' => 'caisse.accueil', 'label' => 'Accueil', 'icone' => 'heroicon-o-home'],
         ['route' => 'caisse.vente', 'actif' => 'caisse.vente', 'label' => 'Nouvelle vente', 'icone' => 'heroicon-o-shopping-cart'],
         ['route' => 'caisse.ventes', 'actif' => 'caisse.ventes*', 'label' => 'Mes ventes', 'icone' => 'heroicon-o-receipt-percent'],
+        ['route' => 'caisse.commandes', 'actif' => 'caisse.commandes', 'label' => 'Commandes', 'icone' => 'heroicon-o-bookmark'],
         ['route' => 'caisse.clients', 'actif' => 'caisse.clients', 'label' => 'Clients', 'icone' => 'heroicon-o-user-group'],
     ];
 @endphp

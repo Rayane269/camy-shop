@@ -17,10 +17,56 @@
         <h1 class="text-2xl font-black uppercase tracking-tight text-slate-900">
             Nouvelle <span class="text-camy-600">vente</span>
         </h1>
-        <span class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-            <span class="size-2 animate-pulse rounded-full bg-emerald-500"></span> Douchette prête
-        </span>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" wire:click="$toggle('panneauListe')" class="btn-clair text-xs uppercase tracking-widest">
+                <x-heroicon-o-academic-cap class="size-4" /> Liste scolaire
+            </button>
+            <span class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                <span class="size-2 animate-pulse rounded-full bg-emerald-500"></span> Douchette prête
+            </span>
+        </div>
     </div>
+
+    {{-- Livraison d'une commande client --}}
+    @if ($this->commande)
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-or-200 bg-or-50 px-6 py-4">
+            <div class="flex items-center gap-3">
+                <x-heroicon-o-gift class="size-7 text-or-600" />
+                <div>
+                    <p class="font-black text-slate-800">Livraison de la commande {{ $this->commande->numero }} — {{ $this->commande->client->nom }}</p>
+                    <p class="text-sm text-slate-600">Total {{ number_format((float) $this->commande->total, 0, ',', ' ') }} KMF · acompte versé {{ number_format($this->commande->acompteVerse(), 0, ',', ' ') }} KMF · prix de la réservation conservés</p>
+                </div>
+            </div>
+            <button type="button" wire:click="oublierCommande" class="btn-clair py-1.5 text-xs">Abandonner</button>
+        </div>
+    @endif
+
+    {{-- Choix d'une liste scolaire --}}
+    @if ($panneauListe)
+        <div class="carte mb-6 p-6">
+            <div class="mb-4 flex items-center justify-between gap-4">
+                <h3 class="font-black uppercase tracking-tight text-slate-700">Charger la liste d'une classe</h3>
+                <button type="button" wire:click="$set('panneauListe', false)" class="text-slate-400 hover:text-slate-700">&times;</button>
+            </div>
+            <input type="text" wire:model.live.debounce.250ms="rechercheListe" class="champ" placeholder="École ou classe (ex. Fundi, CM2, 6e)…" autocomplete="off">
+            <div class="mt-4 grid gap-2 md:grid-cols-2">
+                @forelse ($this->listesTrouvees as $liste)
+                    <div wire:key="ls-{{ $liste->id }}" class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 hover:border-camy-200 hover:bg-camy-50">
+                        <div class="min-w-0">
+                            <p class="truncate font-bold text-slate-800">{{ $liste->niveau }} — {{ $liste->ecole }}</p>
+                            <p class="text-xs text-slate-500">{{ $liste->annee_scolaire }} · {{ $liste->lignes_count }} ligne(s)</p>
+                        </div>
+                        <div class="flex shrink-0 gap-1">
+                            <button type="button" wire:click="chargerListe({{ $liste->id }})" class="btn-camy py-1.5 text-xs">Ajouter</button>
+                            <button type="button" wire:click="chargerListe({{ $liste->id }}, true)" class="btn-clair py-1.5 text-xs" title="Avec les articles facultatifs">+ facult.</button>
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-sm text-slate-500">Aucune liste trouvée. Les listes se saisissent au bureau (Écoles et listes).</p>
+                @endforelse
+            </div>
+        </div>
+    @endif
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {{-- ================= COLONNE GAUCHE ================= --}}
@@ -96,6 +142,11 @@
                                 <div>
                                     <p class="font-black text-slate-800">{{ $client->nom }}</p>
                                     <p class="text-sm text-slate-500">{{ $client->telephone ?? 'Pas de téléphone' }} · {{ $client->type->label() }}</p>
+                                    @if ($this->soldeAcompte > 0)
+                                        <p class="mt-1 inline-flex items-center gap-1 rounded-full bg-or-100 px-2 py-0.5 text-xs font-black text-or-700">
+                                            <x-heroicon-o-banknotes class="size-3.5" /> Acompte / avoir : {{ number_format($this->soldeAcompte, 0, ',', ' ') }} KMF
+                                        </p>
+                                    @endif
                                 </div>
                             </div>
                             <div class="text-right text-xs font-semibold text-slate-500">
@@ -242,6 +293,9 @@
                             <button type="button" wire:click="ajouterPaiement('mvola')" class="rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-black uppercase text-amber-700 hover:bg-amber-100">+ MVola</button>
                             <button type="button" wire:click="ajouterPaiement('huri_money')" class="rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-black uppercase text-amber-700 hover:bg-amber-100">+ Huri</button>
                             <button type="button" wire:click="ajouterPaiement('carte')" class="rounded-lg bg-camy-50 px-2 py-1 text-[10px] font-black uppercase text-camy-700 hover:bg-camy-100">+ Carte</button>
+                            @if ($this->soldeAcompte > 0)
+                                <button type="button" wire:click="utiliserAcompte" class="rounded-lg bg-or-100 px-2 py-1 text-[10px] font-black uppercase text-or-700 hover:bg-or-200">+ Acompte</button>
+                            @endif
                         </div>
                     </div>
 
@@ -293,6 +347,28 @@
                     <span wire:loading.remove wire:target="valider">Valider [F9]</span>
                     <span wire:loading wire:target="valider">Enregistrement…</span>
                 </button>
+
+                @unless ($this->commande)
+                    <div class="border-t border-slate-100 pt-4">
+                        @if ($panneauCommande)
+                            <div class="space-y-3 rounded-2xl bg-or-50 p-4 ring-1 ring-or-200">
+                                <p class="text-sm font-semibold text-slate-700">Rien ne sort du stock : le montant saisi ci-dessus est encaissé comme <b>acompte</b>. Le client est prévenu quand c'est prêt.</p>
+                                <label class="block text-xs font-bold text-slate-500">Date prévue (arrivée des livres…)
+                                    <input type="date" wire:model="datePrevue" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                                </label>
+                                <div class="flex gap-2">
+                                    <button type="button" wire:click="$set('panneauCommande', false)" class="btn-clair flex-1 text-xs">Annuler</button>
+                                    <button type="button" wire:click="enregistrerCommande" wire:loading.attr="disabled" class="btn-sombre flex-1 text-xs">Enregistrer la commande</button>
+                                </div>
+                            </div>
+                        @else
+                            <button type="button" wire:click="$set('panneauCommande', true)" @disabled(empty($panier))
+                                    class="btn-clair w-full text-xs uppercase tracking-widest">
+                                <x-heroicon-o-bookmark class="size-4" /> Réserver / commande avec acompte
+                            </button>
+                        @endif
+                    </div>
+                @endunless
 
                 @if ($derniereDetection)
                     <div class="border-t border-slate-100 pt-5">

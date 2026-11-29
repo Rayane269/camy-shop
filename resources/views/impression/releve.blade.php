@@ -22,7 +22,12 @@
         </tbody>
     </table>
     <table style="margin-top: 10px"><tr><td style="width: 55%"></td><td>
-        <table class="totaux"><tr class="grand"><td>TOTAL DÛ</td><td class="r">{{ $n($totalDu) }} KMF</td></tr></table>
+        <table class="totaux">
+            <tr class="grand"><td>TOTAL DÛ</td><td class="r">{{ $n($totalDu) }} KMF</td></tr>
+            @if (($acompte ?? 0) > 0.009)
+                <tr><td>Acompte / avoir disponible</td><td class="r">{{ $n($acompte) }} KMF</td></tr>
+            @endif
+        </table>
     </td></tr></table>
     <div class="note">
         <p>Merci de régler ces sommes au magasin (espèces, MVola, Huri Money) ou par virement.@if (config('boutique.banque')) {{ config('boutique.banque') }}@endif</p>

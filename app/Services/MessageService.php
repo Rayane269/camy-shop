@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Client;
+use App\Models\CommandeClient;
 use App\Models\Devis;
 use App\Models\MessageEnvoye;
 use App\Models\User;
@@ -20,6 +21,7 @@ class MessageService
     public const SUJETS = [
         'vente' => Vente::class,
         'devis' => Devis::class,
+        'commande' => CommandeClient::class,
         'client' => Client::class,
     ];
 
@@ -69,6 +71,12 @@ class MessageService
                 'objet' => $sujet->objet ?: 'votre projet',
                 'montant' => $kmf($sujet->total),
                 'validite' => $sujet->valable_jusqu_au?->format('d/m/Y'),
+            ]],
+            $sujet instanceof CommandeClient => [$sujet->client, $sujet->client?->telephone, [
+                'numero' => $sujet->numero,
+                'montant' => $kmf($sujet->total),
+                'acompte' => $kmf($sujet->acompteVerse()),
+                'reste' => $kmf($sujet->resteAPayer()),
             ]],
             $sujet instanceof Client => [$sujet, $sujet->telephone, [
                 'reste' => $kmf(Vente::where('client_id', $sujet->id)->aCredit()->get()->sum(fn (Vente $v) => $v->resteDu())),

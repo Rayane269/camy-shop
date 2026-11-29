@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ModePaiement;
+use App\Enums\TypeAcompte;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -54,6 +55,23 @@ class SessionCaisse extends Model
         return $this->hasMany(Retour::class);
     }
 
+    /** Acomptes versés / remboursés pendant la session (l'utilisation d'un acompte ne touche pas au tiroir). */
+    public function acomptes(): HasMany
+    {
+        return $this->hasMany(Acompte::class)->whereIn('type', [TypeAcompte::Versement, TypeAcompte::Remboursement]);
+    }
+
+    /** Acomptes par mode, en net (versements − remboursements). */
+    public function acomptesParMode(): array
+    {
+        return $this->acomptes()
+            ->selectRaw('mode, SUM(montant) as total')
+            ->groupBy('mode')
+            ->pluck('total', 'mode')
+            ->map(fn ($v) => (float) $v)
+            ->all();
+    }
+
     public function scopeOuvertes(Builder $query): Builder
     {
         return $query->whereNull('fermee_le');
@@ -100,6 +118,7 @@ class SessionCaisse extends Model
         return round((float) $this->fond_initial
             + ($this->totauxParMode()[$esp] ?? 0)
             - ($this->remboursementsParMode()[$esp] ?? 0)
+            + ($this->acomptesParMode()[$esp] ?? 0)
             - $this->totalSorties(), 2);
     }
 
@@ -126,6 +145,7 @@ class SessionCaisse extends Model
             'remboursements' => $this->remboursementsParMode(),
             'retours' => $this->retours()->with('vente')->get(),
             'sorties' => $this->sorties()->orderBy('id')->get(),
+            'acomptes' => $this->acomptes()->with(['client', 'commande'])->orderBy('id')->get(),
         ];
     }
 }

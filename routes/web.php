@@ -37,6 +37,7 @@ Route::middleware(['auth', EspaceCaisse::class])->group(function () {
     Route::livewire('/vente', Caisse\NouvelleVente::class)->name('caisse.vente');
     Route::livewire('/ventes', Caisse\MesVentes::class)->name('caisse.ventes');
     Route::livewire('/ventes/{vente}', Caisse\DetailVente::class)->name('caisse.ventes.show');
+    Route::livewire('/commandes', Caisse\Commandes::class)->name('caisse.commandes');
     Route::livewire('/clients', Caisse\Clients::class)->name('caisse.clients');
     Route::livewire('/cloture', Caisse\Cloture::class)->name('caisse.cloture');
     Route::view('/affichage-client', 'caisse.affichage-client')->name('caisse.affichage');
@@ -48,6 +49,7 @@ Route::get('/messages/whatsapp/{modele}/{type}/{id}', [MessageController::class,
 
 Route::middleware('auth')->prefix('impression')->group(function () {
     Route::get('ventes/{vente}/ticket', [ImpressionController::class, 'ticket'])->name('caisse.ticket');
+    Route::get('acomptes/{acompte}/recu', [ImpressionController::class, 'recuAcompte'])->name('caisse.recu-acompte');
     Route::get('sessions/{session}/rapport', [ImpressionController::class, 'rapportSession'])->name('caisse.rapport');
 
     // Documents A4 du bureau (ajouter ?pdf=1 pour télécharger le PDF)
@@ -57,6 +59,7 @@ Route::middleware('auth')->prefix('impression')->group(function () {
     Route::get('rapport', [DocumentController::class, 'rapport'])->name('documents.rapport');
     Route::get('paies/{paie}', [DocumentController::class, 'fichePaie'])->name('documents.fiche-paie');
     Route::get('clients/{client}/releve', [DocumentController::class, 'releve'])->name('documents.releve');
+    Route::get('listes/{liste}', [DocumentController::class, 'liste'])->name('documents.liste');
 
     // Planche d'étiquettes code-barre (articles sans code-barre, paquets, rayons)
     Route::get('etiquettes', EtiquetteController::class)->name('documents.etiquettes');

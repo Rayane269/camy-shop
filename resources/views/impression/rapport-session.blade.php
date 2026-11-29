@@ -4,6 +4,8 @@
     $modes = \App\Enums\ModePaiement::cases();
     $totalEncaisse = array_sum($encaissements);
     $totalRembourse = array_sum($remboursements);
+    $acomptes ??= collect();
+    $acomptesEspeces = $acomptes->filter(fn ($a) => $a->mode === \App\Enums\ModePaiement::Especes)->sum('montant');
     $especesAttendues = $session->estOuverte() ? $session->especesAttendues() : (float) $session->especes_attendues;
 @endphp
 <!DOCTYPE html>
@@ -66,13 +68,30 @@
             <tr class="b"><td>Total</td><td class="r">{{ $kmf($totalEncaisse) }}</td><td class="r">{{ $kmf($totalRembourse) }}</td><td class="r">{{ $kmf($totalEncaisse - $totalRembourse) }}</td></tr>
         </tbody>
     </table>
-    <p style="font-size:11px;color:#555">Les encaissements incluent les règlements de crédits d'anciennes ventes reçus pendant cette session.</p>
+    <p style="font-size:11px;color:#555">Les encaissements incluent les règlements de crédits d'anciennes ventes reçus pendant cette session.
+        La ligne « Acompte / avoir » est payée avec de l'argent déjà reçu : elle n'entre pas dans le tiroir.</p>
+
+    @if ($acomptes->isNotEmpty())
+        <h2>Acomptes (réservations, colis)</h2>
+        <table>
+            <thead><tr><th>N°</th><th>Client</th><th>Commande</th><th>Moyen</th><th class="r">Montant</th></tr></thead>
+            <tbody>
+                @foreach ($acomptes as $a)
+                    <tr><td>{{ $a->numero }}</td><td>{{ $a->client?->nom }}</td><td>{{ $a->commande?->numero ?? '—' }}</td><td>{{ $a->mode?->label() }}</td><td class="r">{{ $kmf($a->montant) }}</td></tr>
+                @endforeach
+                <tr class="b"><td colspan="4">Total net</td><td class="r">{{ $kmf($acomptes->sum('montant')) }}</td></tr>
+            </tbody>
+        </table>
+    @endif
 
     <h2>Contrôle des espèces</h2>
     <table>
         <tr><td>Fond de caisse initial</td><td class="r">{{ $kmf($session->fond_initial) }}</td></tr>
         <tr><td>+ Espèces encaissées</td><td class="r">{{ $kmf($encaissements['especes'] ?? 0) }}</td></tr>
         <tr><td>− Espèces remboursées</td><td class="r">{{ $kmf($remboursements['especes'] ?? 0) }}</td></tr>
+        @if ($acomptesEspeces)
+            <tr><td>{{ $acomptesEspeces >= 0 ? '+' : '−' }} Acomptes en espèces (net)</td><td class="r">{{ $kmf(abs($acomptesEspeces)) }}</td></tr>
+        @endif
         @foreach ($sorties ?? [] as $s)
             <tr><td>− Sortie : {{ $s->libelle }}</td><td class="r">{{ $kmf(-$s->montant) }}</td></tr>
         @endforeach
