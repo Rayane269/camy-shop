@@ -15,6 +15,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if (app(\App\Services\Peripheriques\PosteCaisse::class)->afficheurActif())
+        {{-- Afficheur client du poste Debian : l'état du panier lui est relayé par le serveur --}}
+        <meta name="camy-afficheur" content="{{ route('caisse.afficheur') }}">
+    @endif
     <title>{{ $title ?? 'Caisse' }} · Librairie Camy</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])

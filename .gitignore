@@ -27,3 +27,7 @@ Homestead.yaml
 Thumbs.db
 /backups
 docker-compose.override.yml
+
+# Service Python du poste Debian
+/peripheriques/__pycache__
+/peripheriques/venv

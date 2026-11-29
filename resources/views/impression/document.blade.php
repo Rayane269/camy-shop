@@ -22,24 +22,24 @@
         .c { text-align: center; }
         .b { font-weight: bold; }
         .muted { color: #64748b; }
-        .bleu { color: #0277c4; }
+        .bleu { color: #254a85; }
         .entete td { padding: 0; }
-        .doc-titre { font-size: 22px; font-weight: bold; color: #0277c4; letter-spacing: 1px; text-transform: uppercase; }
-        .bande { height: 4px; background: #38b0f8; margin: 10px 0 14px; }
+        .doc-titre { font-size: 22px; font-weight: bold; color: #254a85; letter-spacing: 1px; text-transform: uppercase; }
+        .bande { height: 4px; background: #ca9853; margin: 10px 0 14px; }
         .bloc { border: 1px solid #dbeafe; border-radius: 6px; padding: 10px 12px; background: #f8fbff; }
         .bloc-titre { font-size: 8.5px; font-weight: bold; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
         .lignes { margin-top: 16px; }
-        .lignes th { background: #0277c4; color: #fff; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; padding: 7px 8px; text-align: left; }
+        .lignes th { background: #254a85; color: #fff; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; padding: 7px 8px; text-align: left; }
         .lignes td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
         .lignes tr:nth-child(even) td { background: #f8fafc; }
         .totaux td { padding: 5px 8px; }
-        .totaux .grand td { background: #0277c4; color: #fff; font-size: 13px; font-weight: bold; padding: 9px 8px; }
+        .totaux .grand td { background: #254a85; color: #fff; font-size: 13px; font-weight: bold; padding: 9px 8px; }
         .note { margin-top: 18px; font-size: 9.5px; }
         .pied { position: fixed; bottom: -10mm; left: 0; right: 0; text-align: center; font-size: 8px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 4px; }
         .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 9px; font-weight: bold; }
         .actions { margin: 0 0 14px; font-family: Arial, sans-serif; }
         .actions a, .actions button { display: inline-block; padding: 7px 14px; margin-right: 6px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; text-decoration: none; font-size: 12px; cursor: pointer; }
-        .actions .principal { background: #0277c4; color: #fff; border-color: #0277c4; }
+        .actions .principal { background: #254a85; color: #fff; border-color: #254a85; }
         @media screen { body { max-width: 210mm; margin: 16px auto; padding: 14mm; background: #fff; box-shadow: 0 0 12px rgba(0,0,0,.12); } html { background: #e2e8f0; } }
         @media print { .actions { display: none; } }
     </style>
@@ -55,7 +55,7 @@
     <table class="entete">
         <tr>
             <td style="width: 55%">
-                <img src="{{ $logo }}" style="height: 46px" alt="Ray Multitech">
+                <img src="{{ $logo }}" style="height: 84px" alt="Librairie Camy">
                 <div style="margin-top: 6px" class="muted">
                     {{ $b['activite'] }}<br>
                     {{ $b['adresse'] }}<br>

@@ -32,5 +32,11 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Les tests n'utilisent jamais les vrais périphériques, quel que soit le .env -->
+        <env name="IMPRIMANTE_MODE" value="navigateur" force="true"/>
+        <env name="AFFICHEUR_MODE" value="navigateur" force="true"/>
+        <env name="PERIPHERIQUES_URL" value="" force="true"/>
+        <env name="PERIPHERIQUES_CLE" value="" force="true"/>
+        <env name="BOUTIQUE_NOM" value="LIBRAIRIE CAMY" force="true"/>
     </php>
 </phpunit>

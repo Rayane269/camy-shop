@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AfficheurController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EtiquetteController;
 use App\Http\Controllers\ImpressionController;
@@ -41,6 +42,8 @@ Route::middleware(['auth', EspaceCaisse::class])->group(function () {
     Route::livewire('/clients', Caisse\Clients::class)->name('caisse.clients');
     Route::livewire('/cloture', Caisse\Cloture::class)->name('caisse.cloture');
     Route::view('/affichage-client', 'caisse.affichage-client')->name('caisse.affichage');
+    // Afficheur client branché sur le poste Debian (relais vers le service « peripheriques »)
+    Route::post('/afficheur', AfficheurController::class)->middleware('throttle:240,1')->name('caisse.afficheur');
 });
 
 // Documents imprimables (caisse et back-office)
