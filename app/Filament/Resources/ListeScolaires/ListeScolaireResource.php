@@ -144,7 +144,7 @@ class ListeScolaireResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        $kmf = fn ($v) => number_format((float) $v, 0, ',', ' ').' KMF';
+        $kmf = fn ($state) => number_format((float) $state, 0, ',', ' ').' KMF';
 
         return $schema->columns(3)->components([
             Section::make('Articles')

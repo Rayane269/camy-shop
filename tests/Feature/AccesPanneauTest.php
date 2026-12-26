@@ -45,6 +45,10 @@ class AccesPanneauTest extends TestCase
             ListeScolaire::first(), acompte: ['mode' => 'mvola', 'montant' => 500],
         );
 
+        // Les prix de la commande s'affichent (et pas 0 KMF)
+        $this->actingAs($admin)->get('/admin/commandes-clients/1')->assertOk()
+            ->assertSee(number_format((float) \App\Models\CommandeClientLigne::first()->total, 0, ',', ' ').' KMF');
+
         foreach (['/admin', '/admin/produits', '/admin/produits/create', '/admin/produits/1', '/admin/produits/1/edit',
             '/admin/mouvements-stock', '/admin/categories', '/admin/marques', '/admin/depots',
             '/admin/fournisseurs', '/admin/clients', '/admin/clients/create', '/admin/users',
